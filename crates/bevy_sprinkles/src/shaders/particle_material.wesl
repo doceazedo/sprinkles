@@ -38,6 +38,8 @@ import bevy_pbr::render::{
 };
 
 const STANDARD_MATERIAL_FLAGS_UNLIT_BIT: u32 = 1u << 5u;
+const STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS: u32 = 7u << 29u;
+const STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND: u32 = 2u << 29u;
 
 // storage buffers are not bound in the depth-only prepass, so everything touching
 // particle data is only compiled for the forward pass, the deferred/normal prepass,
@@ -538,6 +540,13 @@ fn fragment(
     );
 
     let particle_alpha = pbr_input.material.base_color.a;
+
+    // a blended fragment with no alpha leaves the target as it was, so skip its blend: most of a
+    // soft particle texture's texels are fully transparent
+    let alpha_mode = pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS;
+    if (alpha_mode == STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND && particle_alpha <= 0.0) {
+        discard;
+    }
 
     var out: FragmentOutput;
 
