@@ -119,6 +119,16 @@ impl DrawOrder {
     fn is_default(&self) -> bool {
         *self == Self::default()
     }
+
+    /// The value the simulate and sort shaders' `DRAW_ORDER_*` constants use.
+    pub(crate) fn shader_value(self) -> u32 {
+        match self {
+            Self::Index => 0,
+            Self::Lifetime => 1,
+            Self::ReverseLifetime => 2,
+            Self::ViewDepth => 3,
+        }
+    }
 }
 
 /// Timing and lifecycle configuration for an emitter.

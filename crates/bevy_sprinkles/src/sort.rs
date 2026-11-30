@@ -17,6 +17,7 @@ use bevy::{
 };
 use std::borrow::Cow;
 
+use crate::asset::DrawOrder;
 use crate::compute::ParticleComputeLabel;
 use crate::extract::ExtractedParticleSystem;
 use crate::runtime::ParticleData;
@@ -123,7 +124,7 @@ pub fn prepare_particle_sort_bind_groups(
 
     for (_entity, emitter_data) in &extracted_systems.emitters {
         // unsorted emitters render straight from the particle buffer
-        if emitter_data.draw_order == 0 {
+        if emitter_data.draw_order == DrawOrder::Index {
             continue;
         }
 
@@ -155,7 +156,7 @@ pub fn prepare_particle_sort_bind_groups(
 
         let base_params = SortParams {
             amount: total_slots,
-            draw_order: emitter_data.draw_order,
+            draw_order: emitter_data.draw_order.shader_value(),
             stage: 0,
             step: 0,
             camera_position: Vec3::from_array(emitter_data.camera_position),
