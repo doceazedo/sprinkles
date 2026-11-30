@@ -63,7 +63,8 @@ impl Default for ParticleEmitterUniforms {
 /// scale, etc.) and transform each instanced mesh accordingly.
 #[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
 pub struct ParticleMaterialExtension {
-    /// Handle to the sorted particle data buffer, read by the vertex shader.
+    /// Handle to the particle data the vertex shader reads: the sorted copy, or the simulation
+    /// buffer itself for [`DrawOrder::Index`](crate::asset::DrawOrder::Index).
     #[storage(100, read_only)]
     pub sorted_particles: Handle<ShaderBuffer>,
     /// Handle to the per-emitter uniforms buffer (transform, flags, etc.).

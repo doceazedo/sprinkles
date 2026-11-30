@@ -3,7 +3,7 @@ use bevy::{
 };
 
 use crate::{
-    asset::{DrawPassMaterial, EmitterData, EmitterTrail, ParticlesAsset},
+    asset::{DrawOrder, DrawPassMaterial, EmitterData, EmitterTrail, ParticlesAsset},
     material::{ParticleEmitterUniforms, ParticleMaterialExtension, TRAIL_THICKNESS_CURVE_SAMPLES},
     mesh::ParticleMeshCache,
     runtime::{
@@ -207,6 +207,19 @@ fn transform_align_to_u32(align: Option<crate::asset::TransformAlign>) -> u32 {
     }
 }
 
+/// The buffer the material draws from. Unsorted emitters draw straight from the simulation
+/// buffer, so the sort pass can skip them.
+fn render_particles_buffer(
+    draw_order: DrawOrder,
+    particle_buffer: &Handle<ShaderBuffer>,
+    sorted_particles_buffer: &Handle<ShaderBuffer>,
+) -> Handle<ShaderBuffer> {
+    match draw_order {
+        DrawOrder::Index => particle_buffer.clone(),
+        _ => sorted_particles_buffer.clone(),
+    }
+}
+
 fn create_particle_material_from_config(
     config: &DrawPassMaterial,
     sorted_particles_buffer: Handle<ShaderBuffer>,
@@ -320,7 +333,11 @@ pub fn setup_particle_systems(
 
             let material_handle = materials.add(create_particle_material_from_config(
                 &current_material,
-                sorted_particles_buffer_handle.clone(),
+                render_particles_buffer(
+                    emitter.draw_pass.draw_order,
+                    &particle_buffer_handle,
+                    &sorted_particles_buffer_handle,
+                ),
                 emitter_uniforms_buffer_handle.clone(),
                 &asset_server,
                 assets_folders,
@@ -604,7 +621,11 @@ pub(crate) fn sync_particle_buffers(
 
         let new_material = materials.add(create_particle_material_from_config(
             &emitter_data.draw_pass.material,
-            new_sorted_buf,
+            render_particles_buffer(
+                emitter_data.draw_pass.draw_order,
+                &buffer_handle.particle_buffer,
+                &new_sorted_buf,
+            ),
             new_uniforms_buf,
             &asset_server,
             assets_folders,
@@ -667,6 +688,7 @@ pub fn sync_particle_material(
     mut emitter_query: Query<(
         &EmitterEntity,
         &EmitterRuntime,
+        &ParticleBufferHandle,
         &mut CurrentMaterialConfig,
         &mut ParticleMaterialHandle,
         &mut MeshMaterial3d<ParticleMaterial>,
@@ -675,8 +697,14 @@ pub fn sync_particle_material(
     asset_server: Res<AssetServer>,
     mut materials: ResMut<Assets<ParticleMaterial>>,
 ) {
-    for (emitter, runtime, mut current_config, mut material_handle, mut material3d) in
-        emitter_query.iter_mut()
+    for (
+        emitter,
+        runtime,
+        buffer_handle,
+        mut current_config,
+        mut material_handle,
+        mut material3d,
+    ) in emitter_query.iter_mut()
     {
         let Some(emitter_data) = get_emitter_data(
             emitter.parent_system,
@@ -688,17 +716,19 @@ pub fn sync_particle_material(
         };
 
         let new_material = emitter_data.draw_pass.material.clone();
+        let particles_handle = render_particles_buffer(
+            emitter_data.draw_pass.draw_order,
+            &buffer_handle.particle_buffer,
+            &buffer_handle.sorted_particles_buffer,
+        );
+        let Some(existing_material) = materials.get(&material_handle.0) else {
+            continue;
+        };
 
-        if current_config.0.cache_key() != new_material.cache_key() {
-            let (sorted_particles_handle, emitter_uniforms_handle) = {
-                let Some(existing_material) = materials.get(&material_handle.0) else {
-                    continue;
-                };
-                (
-                    existing_material.extension.sorted_particles.clone(),
-                    existing_material.extension.emitter_uniforms.clone(),
-                )
-            };
+        if current_config.0.cache_key() != new_material.cache_key()
+            || existing_material.extension.sorted_particles != particles_handle
+        {
+            let emitter_uniforms_handle = existing_material.extension.emitter_uniforms.clone();
 
             let is_editor = editor_modes.get(emitter.parent_system).unwrap_or(false);
             let assets_folders = get_editor_assets_folders(
@@ -710,7 +740,7 @@ pub fn sync_particle_material(
 
             let new_material_handle = materials.add(create_particle_material_from_config(
                 &new_material,
-                sorted_particles_handle,
+                particles_handle,
                 emitter_uniforms_handle,
                 &asset_server,
                 assets_folders,
