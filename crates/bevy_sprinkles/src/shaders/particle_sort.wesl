@@ -1,6 +1,5 @@
 import super::common::{Particle, PARTICLE_FLAG_ACTIVE};
 
-const DRAW_ORDER_INDEX: u32 = 0u;
 const DRAW_ORDER_LIFETIME: u32 = 1u;
 const DRAW_ORDER_REVERSE_LIFETIME: u32 = 2u;
 const DRAW_ORDER_VIEW_DEPTH: u32 = 3u;
@@ -44,10 +43,6 @@ fn get_sort_key(particle_index: u32) -> f32 {
     }
 
     switch (params.draw_order) {
-        case DRAW_ORDER_INDEX: {
-            // emission order (lowest index first, highest last = front)
-            return f32(head_index);
-        }
         case DRAW_ORDER_LIFETIME: {
             // highest remaining lifetime drawn at front
             let age = particle.custom.x;
