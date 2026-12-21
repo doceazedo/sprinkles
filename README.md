@@ -82,7 +82,7 @@ Documentation is available at [docs.rs](https://docs.rs/bevy_sprinkles/latest/be
 
 | Bevy | Sprinkles |
 |------|-----------|
-| 0.20 | main      |
+| 0.20 | 0.4,main  |
 | 0.19 | 0.3       |
 | 0.18 | 0.1 - 0.2 |
 
