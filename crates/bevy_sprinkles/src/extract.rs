@@ -241,7 +241,7 @@ pub struct ExtractedEmitterData {
     pub indices_buffer_handle: Handle<ShaderBuffer>,
     pub sorted_particles_buffer_handle: Handle<ShaderBuffer>,
     pub amount: u32,
-    pub draw_order: u32,
+    pub draw_order: DrawOrder,
     pub camera_position: [f32; 3],
     pub camera_forward: [f32; 3],
     pub emitter_transform: Mat4,
@@ -624,12 +624,7 @@ pub fn extract_particle_systems(
             continue;
         }
 
-        let draw_order = match emitter.draw_pass.draw_order {
-            DrawOrder::Index => 0,
-            DrawOrder::Lifetime => 1,
-            DrawOrder::ReverseLifetime => 2,
-            DrawOrder::ViewDepth => 3,
-        };
+        let draw_order = emitter.draw_pass.draw_order;
 
         let es = emission_shape_uniforms_from(&emitter.emission.shape);
         let collision = collision_uniforms_from(&emitter.collision.mode);
@@ -681,7 +676,7 @@ pub fn extract_particle_systems(
         let mut base_uniforms = build_base_uniforms(
             emitter,
             runtime,
-            draw_order,
+            draw_order.shader_value(),
             &es,
             &collision,
             sub_emitter_uniforms,

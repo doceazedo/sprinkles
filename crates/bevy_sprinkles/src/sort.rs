@@ -17,6 +17,7 @@ use bevy::{
 };
 use std::borrow::Cow;
 
+use crate::asset::DrawOrder;
 use crate::compute::ParticleComputeLabel;
 use crate::extract::ExtractedParticleSystem;
 use crate::runtime::ParticleData;
@@ -122,6 +123,11 @@ pub fn prepare_particle_sort_bind_groups(
     let mut emitter_buffers: Vec<(Buffer, Buffer, Buffer)> = Vec::new();
 
     for (_entity, emitter_data) in &extracted_systems.emitters {
+        // unsorted emitters render straight from the particle buffer
+        if emitter_data.draw_order == DrawOrder::Index {
+            continue;
+        }
+
         let Some(particle_buf) = gpu_storage_buffers.get(&emitter_data.particle_buffer_handle)
         else {
             continue;
@@ -150,7 +156,7 @@ pub fn prepare_particle_sort_bind_groups(
 
         let base_params = SortParams {
             amount: total_slots,
-            draw_order: emitter_data.draw_order,
+            draw_order: emitter_data.draw_order.shader_value(),
             stage: 0,
             step: 0,
             camera_position: Vec3::from_array(emitter_data.camera_position),
@@ -171,31 +177,29 @@ pub fn prepare_particle_sort_bind_groups(
             workgroups: group_workgroups,
         });
 
-        if emitter_data.draw_order != 0 {
-            let n = group_count.next_power_of_two();
-            let num_stages = (n as f32).log2().ceil() as u32;
+        let n = group_count.next_power_of_two();
+        let num_stages = (n as f32).log2().ceil() as u32;
 
-            let mut level = 0usize;
-            for stage in 0..num_stages {
-                for step_val in (0..=stage).rev() {
-                    let offset = dynamic_uniform.push(&SortParams {
-                        stage,
-                        step: step_val,
-                        ..base_params
-                    });
+        let mut level = 0usize;
+        for stage in 0..num_stages {
+            for step_val in (0..=stage).rev() {
+                let offset = dynamic_uniform.push(&SortParams {
+                    stage,
+                    step: step_val,
+                    ..base_params
+                });
 
-                    while result.sort_levels.len() <= level {
-                        result.sort_levels.push(Vec::new());
-                    }
-
-                    result.sort_levels[level].push(SortDispatch {
-                        emitter_index: emitter_idx,
-                        dynamic_offset: offset,
-                        workgroups: group_workgroups,
-                    });
-
-                    level += 1;
+                while result.sort_levels.len() <= level {
+                    result.sort_levels.push(Vec::new());
                 }
+
+                result.sort_levels[level].push(SortDispatch {
+                    emitter_index: emitter_idx,
+                    dynamic_offset: offset,
+                    workgroups: group_workgroups,
+                });
+
+                level += 1;
             }
         }
 
